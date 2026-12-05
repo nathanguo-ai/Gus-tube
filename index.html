@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gus-tube">
+<meta name="theme-color" content="#000000">
+<title>Gus-tube</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: calm, quiet, a nightlight not a funfair.
+IDEA: a single TV with one tape in it; no shelf of other tapes visible while it plays.
+PICTURE: the video itself, edge to edge; when it ends, a soft moon instead of suggestions.
+COLOUR and TYPE: lavender ground, ink plum, one coral accent; Nunito rounded.
+LAYOUT: parent list in one column; player is the whole screen with nothing else.
+*/
+:root{--bg:#f3f0ff;--card:#fff;--ink:#231d3a;--soft:#6c6588;--accent:#ff6b5a;--line:#e2dcf7}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,ui-rounded,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+button{font:inherit;cursor:pointer;border:0}
+.hidden{display:none!important}
+
+/* ---------- Parent screen ---------- */
+#library{max-width:720px;margin:0 auto;padding:max(28px,env(safe-area-inset-top)) 18px 60px}
+h1{font-size:40px;line-height:1.05;margin:0 0 4px;font-weight:800}
+.sub{color:var(--soft);margin:0 0 24px}
+form{display:flex;gap:8px;flex-wrap:wrap}
+input[type=text]{flex:1 1 260px;font:inherit;font-size:16px;padding:12px 14px;border:2px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);min-height:48px}
+input[type=text]:focus{outline:none;border-color:var(--accent)}
+.btn{background:var(--accent);color:#fff;font-weight:800;padding:0 20px;min-height:48px;border-radius:14px}
+.btn:focus-visible,.tile:focus-visible,.x:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.msg{min-height:22px;color:var(--accent);font-size:14px;margin:6px 2px 10px}
+.list{display:grid;gap:12px}
+.tile{display:flex;align-items:center;gap:14px;background:var(--card);border-radius:18px;padding:10px;text-align:left;color:var(--ink);width:100%;border:2px solid transparent}
+.tile:hover{border-color:var(--line)}
+.tile img{width:132px;aspect-ratio:16/9;object-fit:cover;border-radius:12px;background:var(--line);flex:none}
+.tile .t{flex:1;font-weight:800;line-height:1.25;overflow-wrap:anywhere}
+.row{display:flex;align-items:center;gap:6px}
+.row .tile{flex:1}
+.x{background:transparent;color:var(--soft);width:44px;height:44px;border-radius:12px;font-size:22px;flex:none}
+.x:hover{background:var(--line)}
+.empty{background:var(--card);border-radius:18px;padding:22px;color:var(--soft)}
+fieldset{border:0;padding:0;margin:28px 0 0}
+legend{font-weight:800;margin-bottom:8px}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opts label{display:flex;align-items:center;gap:8px;background:var(--card);border-radius:14px;padding:10px 14px;min-height:44px;cursor:pointer}
+.opts input{accent-color:var(--accent);width:18px;height:18px}
+.hint{color:var(--soft);font-size:14px;margin-top:28px}
+@media(max-width:520px){.tile img{width:96px}h1{font-size:32px}}
+
+/* ---------- Player screen ---------- */
+#player{position:fixed;inset:0;background:#000;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#stage{position:absolute;inset:0}
+#stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+/* Invisible shield: little fingers never reach YouTube's own buttons, title or links */
+#shield{position:absolute;inset:0;z-index:2}
+/* Covers shown before start, on pause and at the end: they hide YouTube's own overlays */
+.cover{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:#140f24 center/cover no-repeat;color:#fff;text-align:center;padding:24px}
+.cover::before{content:"";position:absolute;inset:0;background:rgba(20,15,36,.55)}
+.cover>*{position:relative}
+.big{width:min(34vmin,180px);height:min(34vmin,180px);border-radius:50%;background:var(--accent);display:grid;place-items:center;box-shadow:0 10px 0 rgba(0,0,0,.25)}
+.big svg{width:42%;height:42%;fill:#fff}
+.big:active{transform:translateY(4px);box-shadow:0 6px 0 rgba(0,0,0,.25)}
+#done{background:#1b1533}
+#done::before{display:none}
+#done h2{font-size:clamp(32px,7vmin,56px);margin:0;line-height:1.05}
+#done svg.moon{width:min(40vmin,220px);height:auto}
+@media(prefers-reduced-motion:no-preference){#done svg.moon{animation:float 6s ease-in-out infinite}.twinkle{animation:tw 3s ease-in-out infinite}}
+@keyframes float{50%{transform:translateY(-10px)}}
+@keyframes tw{50%{opacity:.25}}
+/* Small grown-up controls that fade in on tap */
+#bar{position:absolute;z-index:4;left:0;right:0;bottom:0;display:flex;justify-content:center;padding:18px 18px max(18px,env(safe-area-inset-bottom));pointer-events:none;opacity:0;transition:opacity .3s}
+#bar.on{opacity:1}
+#bar.on .big{pointer-events:auto}
+#bar .big{width:84px;height:84px}
+/* Hold-to-exit lock, top corner */
+#exit{position:absolute;z-index:5;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.12);display:grid;place-items:center;touch-action:none}
+#exit svg:first-child{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+#exit .ring{fill:none;stroke:#fff;stroke-width:4;stroke-dasharray:150.8;stroke-dashoffset:150.8}
+#exit.hold .ring{transition:stroke-dashoffset 1.6s linear;stroke-dashoffset:0}
+#exit .lock{position:relative;width:22px;height:22px;fill:rgba(255,255,255,.75)}
+#exitTip{position:absolute;z-index:5;top:max(70px,calc(env(safe-area-inset-top) + 58px));right:14px;color:#fff;font-size:13px;background:rgba(0,0,0,.6);padding:6px 10px;border-radius:10px;opacity:0;transition:opacity .3s;pointer-events:none}
+#exitTip.on{opacity:1}
+</style>
+</head>
+<body>
+
+<main id="library">
+  <h1>Gus-tube</h1>
+  <p class="sub">One video at a time. No suggestions, no "up next".</p>
+
+  <form id="addForm">
+    <input id="url" type="text" inputmode="url" autocomplete="off" placeholder="Paste a YouTube link" aria-label="YouTube link">
+    <button class="btn" type="submit">Add</button>
+  </form>
+  <div class="msg" id="msg" role="status"></div>
+
+  <div class="list" id="list"></div>
+
+  <fieldset>
+    <legend>When a video finishes</legend>
+    <div class="opts" id="endOpts">
+      <label><input type="radio" name="end" value="stop"> Show "All done"</label>
+      <label><input type="radio" name="end" value="repeat"> Play it again</label>
+      <label><input type="radio" name="end" value="next"> Play the next one on my list</label>
+    </div>
+  </fieldset>
+
+  <p class="hint">Tap a video to play it full screen. To get back here, press and hold the lock in the top corner for 2 seconds. Your list is saved in this browser.</p>
+</main>
+
+<section id="player" class="hidden" aria-label="Video player">
+  <div id="stage"><div id="yt"></div></div>
+  <div id="shield"></div>
+
+  <div class="cover" id="startCover">
+    <button class="big" id="startBtn" aria-label="Play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
+  </div>
+
+  <div class="cover hidden" id="done">
+    <svg class="moon" viewBox="0 0 200 160" aria-hidden="true">
+      <circle cx="100" cy="80" r="56" fill="#ffe7a8"/>
+      <circle cx="124" cy="64" r="52" fill="#1b1533"/>
+      <circle class="twinkle" cx="160" cy="30" r="4" fill="#fff"/>
+      <circle class="twinkle" cx="34" cy="44" r="3" fill="#fff" style="animation-delay:1s"/>
+      <circle class="twinkle" cx="170" cy="120" r="3" fill="#fff" style="animation-delay:2s"/>
+      <circle class="twinkle" cx="28" cy="126" r="4" fill="#fff" style="animation-delay:1.5s"/>
+    </svg>
+    <h2>All done!</h2>
+    <button class="big" id="againBtn" aria-label="Watch again" style="width:84px;height:84px"><svg viewBox="0 0 24 24"><path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg></button>
+  </div>
+
+  <div id="bar"><button class="big" id="ppBtn" aria-label="Pause"><svg viewBox="0 0 24 24" id="ppIcon"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button></div>
+
+  <button id="exit" aria-label="Hold to go back">
+    <svg viewBox="0 0 52 52"><circle class="ring" cx="26" cy="26" r="24"/></svg>
+    <svg class="lock" viewBox="0 0 24 24"><path d="M17 9V7A5 5 0 0 0 7 7v2H5v12h14V9h-2zM9 7a3 3 0 0 1 6 0v2H9V7z"/></svg>
+  </button>
+  <div id="exitTip">Keep holding…</div>
+</section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const PLAY = '<path d="M8 5v14l11-7z"/>', PAUSE = '<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>';
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem('ls.'+k); return v ? JSON.parse(v) : d }catch(e){ return d } },
+  set(k, v){ try{ localStorage.setItem('ls.'+k, JSON.stringify(v)) }catch(e){} }
+};
+let videos = store.get('videos', []);
+let endMode = store.get('end', 'stop');
+let current = -1, player = null, ready = false, ended = false, barTimer = 0;
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const thumb = id => 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg';
+
+function parseId(text){
+  text = text.trim();
+  if (/^[\w-]{11}$/.test(text)) return text;
+  try{
+    const u = new URL(text.startsWith('http') ? text : 'https://' + text);
+    const h = u.hostname.replace(/^(www\.|m\.|music\.)/, '');
+    if (h === 'youtu.be') return u.pathname.slice(1, 12);
+    if (h.endsWith('youtube.com') || h.endsWith('youtube-nocookie.com')){
+      if (u.searchParams.get('v')) return u.searchParams.get('v').slice(0, 11);
+      const m = u.pathname.match(/\/(embed|shorts|live|v)\/([\w-]{11})/);
+      if (m) return m[2];
+    }
+  }catch(e){}
+  return null;
+}
+
+/* ---------- Parent screen ---------- */
+function render(){
+  $('list').innerHTML = videos.length ? videos.map((v, i) => `
+    <div class="row">
+      <button class="tile" data-play="${i}">
+        <img src="${thumb(esc(v.id))}" alt="" loading="lazy">
+        <span class="t">${esc(v.title || 'YouTube video')}</span>
+      </button>
+      <button class="x" data-del="${i}" aria-label="Remove ${esc(v.title || 'video')}">×</button>
+    </div>`).join('')
+    : '<div class="empty">Your list is empty. Paste a YouTube link above to add the first video.</div>';
+  for (const r of document.querySelectorAll('#endOpts input')) r.checked = r.value === endMode;
+}
+function save(){ store.set('videos', videos); render() }
+
+$('addForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const id = parseId($('url').value);
+  if (!id){ $('msg').textContent = "That doesn't look like a YouTube video link."; return }
+  if (videos.some(v => v.id === id)){ $('msg').textContent = 'That one is already on your list.'; return }
+  $('msg').textContent = '';
+  $('url').value = '';
+  const v = { id, title: '' };
+  videos.push(v); save();
+  try{  // look up the title; harmless if it fails
+    const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + id));
+    if (r.ok){ v.title = (await r.json()).title || ''; save() }
+  }catch(err){}
+});
+$('list').addEventListener('click', e => {
+  const p = e.target.closest('[data-play]'), d = e.target.closest('[data-del]');
+  if (p) open(+p.dataset.play);
+  if (d){ videos.splice(+d.dataset.del, 1); save() }
+});
+$('endOpts').addEventListener('change', e => { endMode = e.target.value; store.set('end', endMode) });
+
+/* ---------- Player ---------- */
+const covers = { start: $('startCover'), done: $('done') };
+function show(which){  // which: 'start' | 'done' | null (video visible)
+  covers.start.classList.toggle('hidden', which !== 'start');
+  covers.done.classList.toggle('hidden', which !== 'done');
+  // Hide the iframe entirely whenever a cover is up, so YouTube's own end/pause screens never show through
+  $('stage').style.visibility = which ? 'hidden' : 'visible';
+}
+function setPP(playing){
+  $('ppIcon').innerHTML = playing ? PAUSE : PLAY;
+  $('ppBtn').setAttribute('aria-label', playing ? 'Pause' : 'Play');
+}
+
+function open(i){
+  current = i; ended = false;
+  $('library').classList.add('hidden');
+  $('player').classList.remove('hidden');
+  covers.start.style.backgroundImage = 'url("' + thumb(videos[i].id) + '")';
+  show('start');
+  try{ const el = document.documentElement; (el.requestFullscreen || el.webkitRequestFullscreen).call(el).catch?.(()=>{}) }catch(e){}
+  if (!window.YT || !YT.Player){ loadApi(); return }   // onYouTubeIframeAPIReady will start it
+  if (player && ready) player.loadVideoById(videos[i].id);
+  else makePlayer();
+}
+
+function loadApi(){
+  if (document.querySelector('script[src*="iframe_api"]')) return;
+  const s = document.createElement('script');
+  s.src = 'https://www.youtube.com/iframe_api';
+  document.head.appendChild(s);
+}
+window.onYouTubeIframeAPIReady = () => { if (current >= 0 && !player) makePlayer() };
+
+function makePlayer(){
+  player = new YT.Player('yt', {
+    host: 'https://www.youtube-nocookie.com',
+    videoId: videos[current].id,
+    playerVars: { autoplay: 1, controls: 0, rel: 0, fs: 0, disablekb: 1, iv_load_policy: 3, playsinline: 1, modestbranding: 1, cc_load_policy: 0 },
+    events: {
+      onReady: () => { ready = true; player.playVideo() },
+      onStateChange: onState,
+      onError: () => { show('done') }
+    }
+  });
+}
+
+function onState(e){
+  const S = YT.PlayerState;
+  if (e.data === S.PLAYING){ ended = false; show(null); setPP(true) }
+  else if (e.data === S.PAUSED){ if (!ended){ show('start'); setPP(false) } }
+  else if (e.data === S.ENDED){ finish() }
+}
+
+// Stop a fraction of a second early so YouTube's end screen never gets a chance to appear
+setInterval(() => {
+  if (!player || !ready || ended || !player.getPlayerState) return;
+  if (player.getPlayerState() !== YT.PlayerState.PLAYING) return;
+  const d = player.getDuration(), t = player.getCurrentTime();
+  if (d > 1 && d - t < 0.6) finish();
+}, 200);
+
+function finish(){
+  if (ended) return;
+  ended = true;
+  show('done');            // cover first, then stop the video underneath
+  try{ player.pauseVideo() }catch(e){}
+  if (endMode === 'repeat'){ restart(); }
+  else if (endMode === 'next' && current + 1 < videos.length){
+    current++; ended = false;
+    covers.start.style.backgroundImage = 'url("' + thumb(videos[current].id) + '")';
+    show('start');
+    player.loadVideoById(videos[current].id);
+  }
+}
+function restart(){ ended = false; show('start'); player.seekTo(0, true); player.playVideo() }
+
+$('startBtn').addEventListener('click', () => { if (player && ready) player.playVideo() });
+$('againBtn').addEventListener('click', () => { if (player && ready) restart() });
+$('shield').addEventListener('pointerdown', () => {
+  $('bar').classList.add('on');
+  clearTimeout(barTimer);
+  barTimer = setTimeout(() => $('bar').classList.remove('on'), 3000);
+});
+$('ppBtn').addEventListener('click', () => {
+  if (!player || !ready) return;
+  if (player.getPlayerState() === YT.PlayerState.PLAYING) player.pauseVideo(); else player.playVideo();
+});
+
+// Hold-to-exit so little hands can't leave the player
+let holdTimer = 0;
+const exitBtn = $('exit');
+function holdStart(e){
+  e.preventDefault();
+  exitBtn.classList.add('hold'); $('exitTip').classList.add('on');
+  holdTimer = setTimeout(close, 1600);
+}
+function holdEnd(){ clearTimeout(holdTimer); exitBtn.classList.remove('hold'); $('exitTip').classList.remove('on') }
+exitBtn.addEventListener('pointerdown', holdStart);
+for (const ev of ['pointerup','pointerleave','pointercancel']) exitBtn.addEventListener(ev, holdEnd);
+exitBtn.addEventListener('contextmenu', e => e.preventDefault());
+
+function close(){
+  holdEnd();
+  try{ player && ready && player.stopVideo() }catch(e){}
+  ended = true;
+  $('player').classList.add('hidden');
+  $('library').classList.remove('hidden');
+  try{ document.fullscreenElement && document.exitFullscreen() }catch(e){}
+  render();
+}
+
+render();
+loadApi();
+}
+</script>
+</body>
+</html>
