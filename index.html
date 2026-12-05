@@ -74,10 +74,18 @@ legend{font-weight:800;margin-bottom:8px}
 @keyframes float{50%{transform:translateY(-10px)}}
 @keyframes tw{50%{opacity:.25}}
 /* Small grown-up controls that fade in on tap */
-#bar{position:absolute;z-index:4;left:0;right:0;bottom:0;display:flex;justify-content:center;padding:18px 18px max(18px,env(safe-area-inset-bottom));pointer-events:none;opacity:0;transition:opacity .3s}
-#bar.on{opacity:1}
-#bar.on .big{pointer-events:auto}
-#bar .big{width:84px;height:84px}
+#bar{position:absolute;z-index:4;left:0;right:0;bottom:0;display:flex;align-items:center;gap:18px;padding:40px max(22px,env(safe-area-inset-right)) max(22px,env(safe-area-inset-bottom)) max(22px,env(safe-area-inset-left));background:linear-gradient(transparent,rgba(0,0,0,.6));pointer-events:none;opacity:0;transition:opacity .3s}
+#bar.on{opacity:1;pointer-events:auto}
+#bar .big{width:72px;height:72px;flex:none}
+#bar .time{color:#fff;font-weight:800;font-size:15px;white-space:nowrap;font-variant-numeric:tabular-nums;flex:none}
+/* Progress slider: chunky so it's easy to grab on a tablet */
+#seek{flex:1;-webkit-appearance:none;appearance:none;height:44px;background:transparent;margin:0;cursor:pointer;touch-action:none}
+#seek::-webkit-slider-runnable-track{height:10px;border-radius:5px;background:linear-gradient(to right,var(--accent) var(--p,0%),rgba(255,255,255,.35) var(--p,0%))}
+#seek::-moz-range-track{height:10px;border-radius:5px;background:linear-gradient(to right,var(--accent) var(--p,0%),rgba(255,255,255,.35) var(--p,0%))}
+#seek::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;border-radius:50%;background:#fff;margin-top:-10px;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+#seek::-moz-range-thumb{width:30px;height:30px;border:0;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+#seek:focus-visible{outline:3px solid #fff;outline-offset:2px;border-radius:8px}
+@media(max-width:520px){#bar{gap:12px}#bar .big{width:60px;height:60px}#bar .time{font-size:13px}}
 /* Hold-to-exit lock, top corner */
 #exit{position:absolute;z-index:5;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.12);display:grid;place-items:center;touch-action:none}
 #exit svg:first-child{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
@@ -135,7 +143,11 @@ legend{font-weight:800;margin-bottom:8px}
     <button class="big" id="againBtn" aria-label="Watch again" style="width:84px;height:84px"><svg viewBox="0 0 24 24"><path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg></button>
   </div>
 
-  <div id="bar"><button class="big" id="ppBtn" aria-label="Pause"><svg viewBox="0 0 24 24" id="ppIcon"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button></div>
+  <div id="bar">
+    <button class="big" id="ppBtn" aria-label="Pause"><svg viewBox="0 0 24 24" id="ppIcon"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button>
+    <input type="range" id="seek" min="0" max="100" step="0.1" value="0" aria-label="Video progress">
+    <span class="time" id="time">0:00 / 0:00</span>
+  </div>
 
   <button id="exit" aria-label="Hold to go back">
     <svg viewBox="0 0 52 52"><circle class="ring" cx="26" cy="26" r="24"/></svg>
@@ -266,7 +278,7 @@ function onState(e){
 
 // Stop a fraction of a second early so YouTube's end screen never gets a chance to appear
 setInterval(() => {
-  if (!player || !ready || ended || !player.getPlayerState) return;
+  if (!player || !ready || ended || dragging || !player.getPlayerState) return;
   if (player.getPlayerState() !== YT.PlayerState.PLAYING) return;
   const d = player.getDuration(), t = player.getCurrentTime();
   if (d > 1 && d - t < 0.6) finish();
@@ -289,11 +301,43 @@ function restart(){ ended = false; show('start'); player.seekTo(0, true); player
 
 $('startBtn').addEventListener('click', () => { if (player && ready) player.playVideo() });
 $('againBtn').addEventListener('click', () => { if (player && ready) restart() });
-$('shield').addEventListener('pointerdown', () => {
+// Controls fade in on a tap and fade out after 3 seconds (kept up while the slider is being dragged)
+let dragging = false;
+function showBar(){
   $('bar').classList.add('on');
   clearTimeout(barTimer);
-  barTimer = setTimeout(() => $('bar').classList.remove('on'), 3000);
+  barTimer = setTimeout(() => { if (!dragging) $('bar').classList.remove('on') }, 3000);
+  updateSeek();
+}
+$('shield').addEventListener('pointerdown', showBar);
+$('bar').addEventListener('pointerdown', showBar);
+
+// Progress slider
+const seek = $('seek');
+const fmt = t => { t = Math.max(0, Math.floor(t)); const h = Math.floor(t/3600), m = Math.floor(t%3600/60), s = String(t%60).padStart(2,'0'); return h ? h + ':' + String(m).padStart(2,'0') + ':' + s : m + ':' + s };
+function paintSeek(t, d){
+  seek.style.setProperty('--p', (d ? t / d * 100 : 0) + '%');
+  $('time').textContent = fmt(t) + ' / ' + fmt(d);
+}
+function updateSeek(){
+  if (!player || !ready || dragging || !player.getDuration) return;
+  const d = player.getDuration() || 0, t = player.getCurrentTime() || 0;
+  seek.max = d || 100; seek.value = t;
+  paintSeek(t, d);
+}
+setInterval(() => { if ($('bar').classList.contains('on')) updateSeek() }, 250);
+seek.addEventListener('pointerdown', () => { dragging = true });
+seek.addEventListener('input', () => {
+  dragging = true;
+  paintSeek(+seek.value, +seek.max);
+  if (player && ready) player.seekTo(+seek.value, false);  // quick preview while dragging
 });
+seek.addEventListener('change', () => {
+  if (player && ready) player.seekTo(+seek.value, true);
+  dragging = false;
+  showBar();
+});
+for (const ev of ['pointerup','pointercancel']) seek.addEventListener(ev, () => { setTimeout(() => { dragging = false; showBar() }, 0) });
 $('ppBtn').addEventListener('click', () => {
   if (!player || !ready) return;
   if (player.getPlayerState() === YT.PlayerState.PLAYING) player.pauseVideo(); else player.playVideo();
