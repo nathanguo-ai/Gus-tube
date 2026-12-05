@@ -36,10 +36,9 @@ input[type=text]:focus{outline:none;border-color:var(--accent)}
 .btn:focus-visible,.tile:focus-visible,.x:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .msg{min-height:22px;color:var(--accent);font-size:14px;margin:6px 2px 10px}
 .list{display:grid;gap:12px}
-.tile{display:flex;align-items:center;gap:14px;background:var(--card);border-radius:18px;padding:10px;text-align:left;color:var(--ink);width:100%;border:2px solid transparent}
+.tile{display:flex;align-items:center;gap:14px;background:var(--card);border-radius:18px;padding:16px 18px;min-height:60px;text-align:left;color:var(--ink);width:100%;border:2px solid transparent}
 .tile:hover{border-color:var(--line)}
-.tile img{width:132px;aspect-ratio:16/9;object-fit:cover;border-radius:12px;background:var(--line);flex:none}
-.tile .t{flex:1;font-weight:800;line-height:1.25;overflow-wrap:anywhere}
+.tile .t{flex:1;font-weight:800;font-size:18px;line-height:1.3;overflow-wrap:anywhere}
 .row{display:flex;align-items:center;gap:6px}
 .row .tile{flex:1}
 .x{background:transparent;color:var(--soft);width:44px;height:44px;border-radius:12px;font-size:22px;flex:none}
@@ -51,7 +50,7 @@ legend{font-weight:800;margin-bottom:8px}
 .opts label{display:flex;align-items:center;gap:8px;background:var(--card);border-radius:14px;padding:10px 14px;min-height:44px;cursor:pointer}
 .opts input{accent-color:var(--accent);width:18px;height:18px}
 .hint{color:var(--soft);font-size:14px;margin-top:28px}
-@media(max-width:520px){.tile img{width:96px}h1{font-size:32px}}
+@media(max-width:520px){h1{font-size:32px}}
 
 /* ---------- Player screen ---------- */
 #player{position:fixed;inset:0;background:#000;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -192,7 +191,6 @@ function render(){
   $('list').innerHTML = videos.length ? videos.map((v, i) => `
     <div class="row">
       <button class="tile" data-play="${i}">
-        <img src="${thumb(esc(v.id))}" alt="" loading="lazy">
         <span class="t">${esc(v.title || 'YouTube video')}</span>
       </button>
       <button class="x" data-del="${i}" aria-label="Remove ${esc(v.title || 'video')}">×</button>
